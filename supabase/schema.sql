@@ -166,7 +166,7 @@ create or replace function public.nexora_finish_setup(
 language plpgsql
 security definer
 set search_path=public,extensions
-as $
+as $nexora$
 declare
   v_user uuid := auth.uid();
   v_org_id uuid;
@@ -176,69 +176,7 @@ begin
   if p_home_mode not in ('personal','business') then raise exception 'Invalid workspace type'; end if;
   if length(trim(coalesce(p_device_name,''))) < 2 then raise exception 'Enter a valid computer name'; end if;
   if p_device_key is null or length(p_device_key) < 12 then raise exception 'Invalid device identity'; end if;
-  if p_pin !~ '^[0-9]{6}
-create or replace function public.nexora_create_organisation(p_name text)
-returns jsonb language plpgsql security definer set search_path=public,extensions as $$
-declare v_code text; v_id uuid; v_slug text;
-begin
- if auth.uid() is null then raise exception 'Sign in required'; end if;
- if length(trim(coalesce(p_name,''))) < 2 then raise exception 'Enter a company name'; end if;
- v_code := upper(encode(gen_random_bytes(5),'hex'));
- v_slug := regexp_replace(lower(trim(p_name)),'[^a-z0-9]+','-','g') || '-' || substr(gen_random_uuid()::text,1,6);
- insert into public.nexora_organisations(name,slug,enrollment_code_hash,created_by)
- values(trim(p_name),v_slug,encode(digest(v_code,'sha256'),'hex'),auth.uid()) returning id into v_id;
- insert into public.nexora_org_members(organisation_id,user_id,role) values(v_id,auth.uid(),'owner');
- return jsonb_build_object('organisation_id',v_id,'enrollment_code',v_code,'message','Organisation created. Save the enrollment code securely.');
-end $$;
-
-create or replace function public.nexora_join_organisation(p_code text)
-returns jsonb language plpgsql security definer set search_path=public,extensions as $$
-declare v_org public.nexora_organisations%rowtype;
-begin
- if auth.uid() is null then raise exception 'Sign in required'; end if;
- select * into v_org from public.nexora_organisations where enrollment_code_hash=encode(digest(upper(trim(p_code)),'sha256'),'hex') limit 1;
- if v_org.id is null then raise exception 'Invalid company enrollment code'; end if;
- insert into public.nexora_org_members(organisation_id,user_id,role) values(v_org.id,auth.uid(),'member')
- on conflict(organisation_id,user_id) do nothing;
- update public.nexora_devices set organisation_id=v_org.id,managed=true where user_id=auth.uid();
- return jsonb_build_object('success',true,'organisation',v_org.name,'message','Device enrolled with this organisation.');
-end $$;
-
-revoke all on function public.nexora_create_organisation(text) from public;
-revoke all on function public.nexora_join_organisation(text) from public;
-grant execute on function public.nexora_create_organisation(text) to authenticated;
-grant execute on function public.nexora_join_organisation(text) to authenticated;
-
--- Private storage bucket for personal cloud files.
-insert into storage.buckets(id,name,public,file_size_limit)
-values('nexora-files','nexora-files',false,52428800)
-on conflict(id) do nothing;
-
-drop policy if exists "Nexora users read own objects" on storage.objects;
-create policy "Nexora users read own objects" on storage.objects for select to authenticated
-using(bucket_id='nexora-files' and (storage.foldername(name))[1]=auth.uid()::text);
-drop policy if exists "Nexora users upload own objects" on storage.objects;
-create policy "Nexora users upload own objects" on storage.objects for insert to authenticated
-with check(bucket_id='nexora-files' and (storage.foldername(name))[1]=auth.uid()::text);
-drop policy if exists "Nexora users update own objects" on storage.objects;
-create policy "Nexora users update own objects" on storage.objects for update to authenticated
-using(bucket_id='nexora-files' and (storage.foldername(name))[1]=auth.uid()::text)
-with check(bucket_id='nexora-files' and (storage.foldername(name))[1]=auth.uid()::text);
-drop policy if exists "Nexora users delete own objects" on storage.objects;
-create policy "Nexora users delete own objects" on storage.objects for delete to authenticated
-using(bucket_id='nexora-files' and (storage.foldername(name))[1]=auth.uid()::text);
-
--- A profile is created automatically when a new Supabase Auth account is registered.
-create or replace function public.nexora_handle_new_user()
-returns trigger language plpgsql security definer set search_path=public as $$
-begin
- insert into public.nexora_profiles(user_id,display_name) values(new.id,coalesce(new.raw_user_meta_data->>'display_name',split_part(new.email,'@',1)))
- on conflict(user_id) do nothing;
- return new;
-end $$;
-drop trigger if exists nexora_auth_user_created on auth.users;
-create trigger nexora_auth_user_created after insert on auth.users for each row execute procedure public.nexora_handle_new_user();
- then raise exception 'PIN must contain exactly six digits'; end if;
+  if length(coalesce(p_pin,'')) <> 6 or p_pin !~ '^[0-9]+$' then raise exception 'PIN must contain exactly six digits'; end if;
   if p_home_mode='business' and p_device_mode <> 'enrol' and length(trim(coalesce(p_company_name,''))) < 2 then
     raise exception 'Enter an organisation name';
   end if;
@@ -271,7 +209,7 @@ create trigger nexora_auth_user_created after insert on auth.users for each row 
 
   return jsonb_build_object('success',true,'profile_created',true,'device_registered',true,'pin_saved',true);
 end;
-$;
+$nexora$;
 revoke all on function public.nexora_finish_setup(text,text,text,text,text,boolean,text,text) from public;
 grant execute on function public.nexora_finish_setup(text,text,text,text,text,boolean,text,text) to authenticated;
 
