@@ -5,7 +5,7 @@
 create extension if not exists pgcrypto;
 
 create table if not exists public.nexora_profiles (
-  id uuid primary key references auth.users(id) on delete cascade,
+  user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default 'NEXORA user',
   home_mode text not null default 'personal' check (home_mode in ('personal','business')),
   setup_complete boolean not null default false,
@@ -97,10 +97,10 @@ alter table public.nexora_app_installs enable row level security;
 alter table public.nexora_files enable row level security;
 
 do $$ begin
- create policy "profile owner read" on public.nexora_profiles for select to authenticated using(id=auth.uid());
+ create policy "profile owner read" on public.nexora_profiles for select to authenticated using(user_id=auth.uid());
 exception when duplicate_object then null; end $$;
 do $$ begin
- create policy "profile owner insert" on public.nexora_profiles for insert to authenticated with check(id=auth.uid());
+ create policy "profile owner insert" on public.nexora_profiles for insert to authenticated with check(user_id=auth.uid());
 exception when duplicate_object then null; end $$;
 do $$ begin
  create policy "profile owner update" on public.nexora_profiles for update to authenticated using(id=auth.uid()) with check(id=auth.uid());
@@ -172,7 +172,7 @@ grant execute on function public.nexora_join_organisation(text) to authenticated
 -- Private storage bucket for personal cloud files.
 insert into storage.buckets(id,name,public,file_size_limit)
 values('nexora-files','nexora-files',false,52428800)
-on conflict(id) do nothing;
+on conflict(user_id) do nothing;
 
 drop policy if exists "Nexora users read own objects" on storage.objects;
 create policy "Nexora users read own objects" on storage.objects for select to authenticated
@@ -192,7 +192,7 @@ using(bucket_id='nexora-files' and (storage.foldername(name))[1]=auth.uid()::tex
 create or replace function public.nexora_handle_new_user()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
- insert into public.nexora_profiles(id,display_name) values(new.id,coalesce(new.raw_user_meta_data->>'display_name',split_part(new.email,'@',1)))
+ insert into public.nexora_profiles(user_id,display_name) values(new.id,coalesce(new.raw_user_meta_data->>'display_name',split_part(new.email,'@',1)))
  on conflict(id) do nothing;
  return new;
 end $$;
