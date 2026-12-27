@@ -68,6 +68,7 @@ async function finishSetup(){
     await loadCloud();startOS();toast("Your NEXORA PC has been created and registered.");
   }catch(e){console.error("NEXORA setup finalisation failed:",e);button.disabled=false;button.innerHTML='Create my PC <span class="material-symbols-rounded">arrow_forward</span>';message.textContent=e.message||"Could not create your PC. Please try again.";}
 }
+$("#setupContent").addEventListener("change",e=>{if(e.target.id==="setupDeviceMode"){collectSetupStep();state.setupDraft.deviceMode=e.target.value;renderSetupStep();}});
 $("#setupContent").addEventListener("click",e=>{
   const mode=e.target.closest("[data-mode]");if(mode){state.mode=mode.dataset.mode;state.setupDraft.step=2;renderSetupStep();return;}
   if(e.target.closest("#setupBack")){collectSetupStep();const order=[1,2].concat(state.mode==="business"?[3]:[]).concat([4,5,6,7,8]);const d=state.setupDraft;d.step=order[Math.max(0,order.indexOf(d.step)-1)];renderSetupStep();return;}
