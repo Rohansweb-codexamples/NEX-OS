@@ -593,3 +593,38 @@ button{font-family:inherit}
 @media(max-width:1050px){.desktop-home{left:115px;padding:25px 22px}.home-main-grid{grid-template-columns:minmax(0,1fr) 245px}.home-orbit-art{right:-38px;opacity:.65}.home-hero-copy{max-width:360px}}
 @media(max-width:800px){.desktop-home{left:0;padding:20px 16px 28px}.desktop-home .home-heading{padding-left:120px}.home-main-grid{grid-template-columns:1fr}.home-side-column{grid-template-columns:repeat(2,minmax(0,1fr))}.home-status-card{grid-column:1/-1}.home-hero-card{min-height:220px}.home-orbit-art{right:-20px;opacity:.4}}
 @media(max-width:560px){.desktop-home{padding:16px 12px 24px}.desktop-home .home-heading{padding-left:0;align-items:flex-start}.home-date-card{display:none}.home-heading h1{font-size:25px}.home-hero-card{padding:22px 20px;min-height:245px}.home-orbit-art{right:-90px;opacity:.24}.home-hero-copy{max-width:100%}.home-hero-card h2{font-size:29px}.home-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-side-column{grid-template-columns:1fr}.home-status-card{grid-column:auto}.desktop-icons{display:none}}
+
+
+/* Desktop shell: no top chrome, dock becomes a fixed full-width OS taskbar */
+#os>.topbar{display:none!important}
+#os>.desktop{inset:0 0 64px!important}
+#os>.taskbar{position:absolute!important;z-index:60!important;left:0!important;right:0!important;bottom:0!important;transform:none!important;width:100%!important;height:64px!important;min-height:64px!important;padding:0 22px!important;gap:14px!important;border:0!important;border-top:1px solid #ffffffb8!important;border-radius:0!important;background:linear-gradient(180deg,#ffffffed,#f5f2ffed)!important;box-shadow:0 -7px 24px #44347b12!important;backdrop-filter:blur(24px) saturate(1.35)!important}
+#os>.taskbar .start-btn{width:42px!important;height:42px!important;border-radius:13px!important}
+#os>.taskbar .task-app{width:42px!important;height:42px!important;border-radius:12px!important}
+#os>.taskbar .tray{margin-left:auto}
+.desktop-home{left:0!important;inset:0!important;padding:clamp(28px,4vw,58px) clamp(24px,5vw,72px) 40px!important}
+@media(max-width:760px){#os>.desktop{inset:0 0 58px!important}#os>.taskbar{height:58px!important;min-height:58px!important;padding:0 10px!important}.desktop-home{left:0!important;padding:18px 14px 28px!important}.desktop-home .home-heading{padding-left:0!important}}
+/* First-run welcome and tips */
+.first-welcome{position:absolute;z-index:100;inset:0 0 64px;display:grid;place-items:center;padding:clamp(16px,3vw,42px);overflow:auto;background:radial-gradient(ellipse at 12% 8%,#fff 0,transparent 32%),radial-gradient(ellipse at 90% 90%,#c6bdff 0,transparent 38%),linear-gradient(135deg,#f2efff,#e2ddff 55%,#dbe8ff)}
+.first-welcome.hidden{display:none}
+.first-welcome:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#7667c51d 1px,transparent 1px);background-size:24px 24px}
+.welcome-card{position:relative;width:min(1050px,100%);padding:clamp(24px,4vw,48px);border:1px solid #ffffffed;border-radius:30px;background:#ffffffd9;box-shadow:0 35px 100px #4e438b26,inset 0 1px 2px #fff;backdrop-filter:blur(28px)}
+.welcome-brand{display:flex;align-items:center;gap:10px;color:#4c436f;font-size:11px;font-weight:800;letter-spacing:1.7px}
+.welcome-logo{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,#9b88ff,#654bd0);color:white;font-size:19px;box-shadow:0 6px 16px #725bd53d}
+.welcome-step{margin-left:auto;padding:7px 10px;border:1px solid #e8e3f7;border-radius:20px;background:#faf9ff;color:#877cae;font-size:8px;letter-spacing:1.3px}
+.welcome-main{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:clamp(28px,5vw,65px);align-items:center;padding:clamp(35px,6vw,65px) 0 40px}
+.welcome-eyebrow{color:#806bd4;font-size:9px;font-weight:800;letter-spacing:2px}
+.welcome-copy h1{margin:14px 0 12px;color:#30294f;font-size:clamp(38px,5.3vw,64px);line-height:.98;letter-spacing:-3px}
+.welcome-copy>p{max-width:350px;color:#77718f;font-size:13px;line-height:1.8}
+.welcome-start{display:flex;align-items:center;gap:14px;margin-top:26px;padding:14px 18px;border:0;border-radius:13px;background:linear-gradient(135deg,#907af0,#654bd0);color:white;font-size:11px;font-weight:700;box-shadow:0 10px 22px #735bd53b}
+.welcome-start .material-symbols-rounded{font-size:18px}
+.welcome-tips{display:grid;gap:10px}
+.welcome-tips article{position:relative;display:grid;grid-template-columns:45px 1fr 25px;align-items:center;gap:13px;padding:15px;border:1px solid #eeeaf8;border-radius:17px;background:#ffffffc9;box-shadow:0 6px 20px #51458b08}
+.tip-symbol{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;font-size:21px}
+.tip-purple{background:#eee9ff;color:#735bd1}.tip-blue{background:#e5f3ff;color:#3980b9}.tip-amber{background:#fff2dc;color:#ad772c}.tip-green{background:#e4f7ed;color:#37916a}
+.welcome-tips b{display:block;color:#3f385e;font-size:12px}.welcome-tips p{margin:4px 0 0;color:#827c98;font-size:10px;line-height:1.55}
+.welcome-number{align-self:start;color:#b2abc6;font-size:9px;font-weight:800;letter-spacing:1px}
+.welcome-footer{display:flex;justify-content:space-between;gap:12px;padding-top:17px;border-top:1px solid #ebe7f5;color:#9690a9;font-size:8px;font-weight:800;letter-spacing:1.3px}
+.welcome-footer>span:first-child{display:flex;align-items:center;gap:8px;color:#6e6590}
+.welcome-live{width:7px;height:7px;border-radius:50%;background:#3bb887;box-shadow:0 0 0 4px #3bb8871a}
+@media(max-width:760px){.first-welcome{inset:0 0 58px;padding:12px}.welcome-card{padding:22px 18px;border-radius:23px}.welcome-main{grid-template-columns:1fr;gap:23px;padding:30px 0 25px}.welcome-copy h1{font-size:42px}.welcome-copy>p{font-size:11px}.welcome-start{margin-top:16px}.welcome-tips{gap:8px}.welcome-tips article{padding:11px;grid-template-columns:39px 1fr 20px}.tip-symbol{width:37px;height:37px}.welcome-footer{font-size:7px}.welcome-footer>span:last-child{display:none}}
