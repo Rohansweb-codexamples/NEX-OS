@@ -92,6 +92,8 @@ alter table public.nexora_devices add column if not exists device_mode text not 
 alter table public.nexora_devices add column if not exists is_kiosk boolean not null default false;
 create unique index if not exists nexora_devices_user_device_key_idx on public.nexora_devices(user_id,device_key) where device_key is not null;
 create index if not exists nexora_devices_user_idx on public.nexora_devices(user_id);
+-- Existing installations may have created nexora_devices before organisation support was added.
+alter table public.nexora_devices add column if not exists organisation_id uuid references public.nexora_organisations(id) on delete set null;
 
 -- PIN hashes are only accessible through the authenticated security-definer functions below.
 create table if not exists public.nexora_security (
@@ -246,10 +248,47 @@ revoke all on function public.nexora_join_organisation(text) from public;
 grant execute on function public.nexora_create_organisation(text) to authenticated;
 grant execute on function public.nexora_join_organisation(text) to authenticated;
 
+
+-- Authorise a device enrolment using a real organisation administrator account.
+-- The administrator signs in through a separate, non-persistent Supabase client;
+-- this function only grants membership when that signed-in user is an org owner/admin.
+create or replace function public.nexora_admin_authorize_device(
+  p_code text,
+  p_target_user uuid
+) returns jsonb
+language plpgsql
+security definer
+set search_path=public,extensions
+as $nexora_admin$
+declare
+  v_org public.nexora_organisations%rowtype;
+  v_role text;
+begin
+  if auth.uid() is null then raise exception 'Administrator sign-in required'; end if;
+  if p_target_user is null then raise exception 'Target NEXORA account is missing'; end if;
+  select o.*,m.role into v_org
+  from public.nexora_organisations o
+  join public.nexora_org_members m on m.organisation_id=o.id
+  where o.enrollment_code_hash=encode(digest(upper(trim(coalesce(p_code,''))),'sha256'),'hex')
+    and m.user_id=auth.uid()
+    and m.role in ('owner','admin')
+  limit 1;
+  if v_org.id is null then
+    raise exception 'The code is invalid or this account is not an organisation administrator';
+  end if;
+  insert into public.nexora_org_members(organisation_id,user_id,role)
+  values(v_org.id,p_target_user,'member')
+  on conflict(organisation_id,user_id) do nothing;
+  return jsonb_build_object('success',true,'organisation',v_org.name,'organisation_id',v_org.id);
+end;
+$nexora_admin$;
+revoke all on function public.nexora_admin_authorize_device(text,uuid) from public;
+grant execute on function public.nexora_admin_authorize_device(text,uuid) to authenticated;
+
 -- Private storage bucket for personal cloud files.
 insert into storage.buckets(id,name,public,file_size_limit)
 values('nexora-files','nexora-files',false,52428800)
-on conflict(id) do nothing;
+on conflict(user_id) do nothing;
 
 drop policy if exists "Nexora users read own objects" on storage.objects;
 create policy "Nexora users read own objects" on storage.objects for select to authenticated
