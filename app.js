@@ -18,7 +18,7 @@ function show(id){["os","authScreen","setupScreen"].forEach(x=>{const el=$("#"+x
 function authUI(tab="signin"){show("authScreen");$("#authContent").innerHTML=`<h1>Welcome to NEXORA</h1><p>Sign in to sync your desktop, apps and files across devices.</p><div class="auth-tabs"><button data-tab="signin" class="${tab==="signin"?"active":""}">Sign in</button><button data-tab="signup" class="${tab==="signup"?"active":""}">Create account</button></div><form id="authForm"><label class="field">Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label><label class="field">Password<input name="password" type="password" minlength="8" required autocomplete="${tab==="signin"?"current-password":"new-password"}" placeholder="At least 8 characters"></label><div class="auth-error" id="authError"></div><button class="auth-submit">${tab==="signin"?"Sign in to NEXORA":"Create my NEXORA account"}</button></form>`;}
 document.addEventListener("click",e=>{const tab=e.target.closest("[data-tab]");if(tab)authUI(tab.dataset.tab);});
 $("#authContent").addEventListener("submit",async e=>{if(e.target.id!=="authForm")return;e.preventDefault();const fd=new FormData(e.target),email=fd.get("email"),password=fd.get("password"),signup=$(".auth-tabs button.active").dataset.tab==="signup",err=$("#authError");err.textContent="Connecting securely…";try{const r=signup?await supabase.auth.signUp({email,password}):await supabase.auth.signInWithPassword({email,password});if(r.error)throw r.error;if(signup&&!r.data.session){err.textContent="Check your email to confirm your account, then sign in.";return;}state.user=r.data.user;await afterAuth();}catch(x){err.textContent=x.message||"Unable to sign in."; }});
-async function afterAuth(){if(!(await enforceLoginMFA()))return;const {data,error}=await supabase.from("nexora_profiles").select("*").eq("user_id",state.user.id).maybeSingle();if(error){console.error("NEXORA profile lookup:",error);setupUI(error.message);return;}state.profile=data;if(!data||!data.setup_complete){setupUI();return;}state.name=data.display_name||state.user.email.split("@")[0];state.mode=data.home_mode||"personal";await loadCloud();startOS();}
+async function afterAuth(){const {data,error}=await supabase.from("nexora_profiles").select("*").eq("user_id",state.user.id).maybeSingle();if(error){console.error("NEXORA profile lookup:",error);setupUI(error.message);return;}state.profile=data;if(!data||!data.setup_complete){setupUI();return;}if(!(await enforceLoginMFA()))return;state.name=data.display_name||state.user.email.split("@")[0];state.mode=data.home_mode||"personal";await loadCloud();startOS();}
 function setupUI(initialError=""){
   show("setupScreen");state.mode="personal";
   state.setupDraft={step:1,name:state.profile?.display_name||state.user?.user_metadata?.display_name||state.user?.email?.split("@")[0]||"",computerName:(state.profile?.display_name||state.user?.email?.split("@")[0]||"NEXORA")+" PC",deviceMode:"none",companyName:"",enrollmentCode:"",pin:"",pinConfirm:"",error:initialError};
@@ -83,6 +83,21 @@ $("#setupContent").addEventListener("submit",async e=>{
     await finishSetupAccountSignIn();
   }catch(err){message.textContent=err.message||"Unable to connect your account.";button.disabled=false;button.textContent=setupAuthMode==="signup"?"Create account":"Sign in and continue";}
 });
+async function continueSetupAccountStep(){
+  const {data:levels,error:levelError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(levelError)throw levelError;
+  const {data:factors,error:factorError}=await supabase.auth.mfa.listFactors();
+  if(factorError)throw factorError;
+  const factor=(factors?.totp||[]).find(x=>x.status==="verified");
+  if(factor&&levels?.currentLevel!=="aal2"&&levels?.nextLevel==="aal2"){
+    const {data:challenge,error}=await supabase.auth.mfa.challenge({factorId:factor.id});
+    if(error)throw error;
+    $("#setupContent").innerHTML='<div class="setup-layout"><div class="setup-intro"><div class="setup-orb"><span>N</span></div><div class="setup-kicker">NEXORA SECURITY</div><h1>Verify<br><em>your account.</em></h1><p>One more step to protect your computer.</p></div><div class="setup-form"><div class="setup-kicker">MULTI-FACTOR AUTHENTICATION</div><h2>Enter your authenticator code.</h2><p>Open your authenticator app and enter the six-digit code.</p><form id="setupMfaForm"><label class="field">6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000"></label><div id="setupMfaMessage" class="setup-message" role="status"></div><button class="setup-next">Verify and continue</button></form></div></div>';
+    $("#setupMfaForm").addEventListener("submit",async e=>{e.preventDefault();const code=new FormData(e.target).get("code").trim(),box=$("#setupMfaMessage"),btn=e.target.querySelector("button");btn.disabled=true;box.textContent="Verifying…";const {error}=await supabase.auth.mfa.verify({factorId:factor.id,challengeId:challenge.id,code});if(error){box.textContent=error.message;btn.disabled=false;return;}await completeSetupAccountSignIn();});
+    return;
+  }
+  nextSetupStep();
+}
 async function finishSetupAccountSignIn(){
   const {data:levels,error:levelError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if(levelError)throw levelError;
@@ -111,7 +126,7 @@ $("#setupContent").addEventListener("change",e=>{if(e.target.id==="setupDeviceMo
 $("#setupContent").addEventListener("click",e=>{
   const mode=e.target.closest("[data-mode]");if(mode){state.mode=mode.dataset.mode;state.setupDraft.step=2;renderSetupStep();return;}
   if(e.target.closest("#setupBack")){collectSetupStep();const order=[1,2].concat(state.mode==="business"?[3]:[]).concat([4,5,6,7,8]);const d=state.setupDraft;d.step=order[Math.max(0,order.indexOf(d.step)-1)];renderSetupStep();return;}
-  if(e.target.closest("#setupContinue")){if(state.setupDraft.step===4&&!state.user){$("#setupMessage").textContent="Sign in or create a NEXORA account to continue.";return;}nextSetupStep();return;}
+  if(e.target.closest("#setupContinue")){if(state.setupDraft.step===4){if(!state.user){$("#setupMessage").textContent="Sign in or create a NEXORA account to continue.";return;}continueSetupAccountStep().catch(err=>{$("#setupMessage").textContent=err.message||"Could not verify your account.";});return;}nextSetupStep();return;}
   if(e.target.closest("#finishSetup"))finishSetup();
 });
 
