@@ -246,7 +246,7 @@ end $$;
 revoke all on function public.nexora_create_organisation(text) from public;
 revoke all on function public.nexora_join_organisation(text) from public;
 grant execute on function public.nexora_create_organisation(text) to authenticated;
-grant execute on function public.nexora_join_organisation(text) to authenticated;
+revoke all on function public.nexora_join_organisation(text) from public,authenticated;
 
 
 -- Authorise a device enrolment using a real organisation administrator account.
