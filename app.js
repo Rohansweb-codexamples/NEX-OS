@@ -1,6 +1,7 @@
 const SUPABASE_URL="https://bcrmovglhiliskpxhdmc.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_P1zMCfN2VF1QaKwGMQe67g_8roUgA0Y";
-const supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+import { createClient } from "@supabase/supabase-js";
+const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const state={user:null,profile:null,mode:"personal",name:"",theme:"warm",taskStyle:"windows",taskPos:"bottom",taskSize:"normal",notes:"",windows:new Map(),z:10,section:"account",apps:[]};
 const baseApps=[
