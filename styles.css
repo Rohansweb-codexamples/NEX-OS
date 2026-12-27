@@ -283,3 +283,13 @@ button,input,textarea,select{font:inherit}
 /* Keep the full-screen setup hidden until an account actually needs onboarding. */
 .setup-screen.hidden{display:none!important}
 .setup-screen:not(.hidden){display:block}
+
+
+/* Refined workspace choice and setup feature icons */
+.setup-option-icon.material-symbols-rounded{font-size:23px;font-variation-settings:"FILL" 1,"wght" 500;flex:0 0 42px;width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#edf3ff,#dce8ff);color:#527bd0}
+.setup-option[data-mode="business"] .setup-option-icon{background:linear-gradient(145deg,#f0eaff,#e2dcff);color:#7862cf}
+.setup-option.active[data-mode="personal"] .setup-option-icon{background:linear-gradient(145deg,#dceaff,#c7dcff);color:#326dcc}
+.setup-option.active[data-mode="business"] .setup-option-icon{background:linear-gradient(145deg,#e8e0ff,#d5caff);color:#654bc3}
+.option-check.material-symbols-rounded{font-size:21px;font-variation-settings:"FILL" 1,"wght" 500;margin-left:auto;opacity:0;color:#356dc8;flex:0 0 auto}
+.setup-option.active .option-check.material-symbols-rounded{opacity:1}
+.setup-feature>span.material-symbols-rounded{font-size:21px;font-variation-settings:"FILL" 1,"wght" 500;flex:0 0 42px;width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#e9f1ff,#dce7ff);color:#527bd0}
