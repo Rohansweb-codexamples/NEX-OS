@@ -279,3 +279,7 @@ button,input,textarea,select{font:inherit}
  .setup-orb{width:58px;height:58px;border-radius:18px}
  .setup-card .setup-form{padding:18px}
 }
+
+/* Keep the full-screen setup hidden until an account actually needs onboarding. */
+.setup-screen.hidden{display:none!important}
+.setup-screen:not(.hidden){display:block}
