@@ -290,7 +290,7 @@ grant execute on function public.nexora_admin_authorize_device(text,uuid) to aut
 -- Private storage bucket for personal cloud files.
 insert into storage.buckets(id,name,public,file_size_limit)
 values('nexora-files','nexora-files',false,52428800)
-on conflict(user_id) do nothing;
+on conflict(id) do nothing;
 
 drop policy if exists "Nexora users read own objects" on storage.objects;
 create policy "Nexora users read own objects" on storage.objects for select to authenticated
@@ -311,7 +311,7 @@ create or replace function public.nexora_handle_new_user()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
  insert into public.nexora_profiles(user_id,display_name) values(new.id,coalesce(new.raw_user_meta_data->>'display_name',split_part(new.email,'@',1)))
- on conflict(id) do nothing;
+ on conflict(user_id) do nothing;
  return new;
 end $$;
 drop trigger if exists nexora_auth_user_created on auth.users;
