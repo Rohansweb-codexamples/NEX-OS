@@ -13,6 +13,7 @@ create table if not exists public.nexora_profiles (
   updated_at timestamptz not null default now()
 );
 alter table public.nexora_profiles add column if not exists setup_complete boolean not null default false;
+alter table public.nexora_profiles add column if not exists home_mode text not null default 'personal' check (home_mode in ('personal','business'));
 
 create table if not exists public.nexora_settings (
   user_id uuid primary key references auth.users(id) on delete cascade,
