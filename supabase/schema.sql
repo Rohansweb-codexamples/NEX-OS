@@ -316,3 +316,113 @@ begin
 end $$;
 drop trigger if exists nexora_auth_user_created on auth.users;
 create trigger nexora_auth_user_created after insert on auth.users for each row execute procedure public.nexora_handle_new_user();
+
+ 
+-- Compatibility and application-server hardening.
+-- Safe to run on existing projects: adds missing columns without deleting user data.
+alter table public.nexora_devices add column if not exists organisation_id uuid references public.nexora_organisations(id) on delete set null;
+alter table public.nexora_devices add column if not exists device_name text not null default 'NEXORA device';
+alter table public.nexora_devices add column if not exists device_mode text not null default 'personal';
+alter table public.nexora_devices add column if not exists device_key text;
+alter table public.nexora_devices add column if not exists managed boolean not null default false;
+alter table public.nexora_devices add column if not exists is_kiosk boolean not null default false;
+alter table public.nexora_devices add column if not exists last_seen_at timestamptz not null default now();
+
+alter table public.nexora_apps add column if not exists description text not null default '';
+alter table public.nexora_apps add column if not exists icon text not null default 'apps';
+alter table public.nexora_apps add column if not exists category text not null default 'NEXORA app';
+alter table public.nexora_apps add column if not exists version text not null default '1.0.0';
+alter table public.nexora_apps add column if not exists html_content text not null default '';
+alter table public.nexora_apps add column if not exists visibility text not null default 'private';
+alter table public.nexora_apps add column if not exists updated_at timestamptz not null default now();
+
+create index if not exists nexora_apps_public_created_idx on public.nexora_apps(visibility,created_at desc);
+create index if not exists nexora_installs_user_idx on public.nexora_app_installs(user_id,installed_at desc);
+
+-- Authenticated app creation/update endpoint implemented as a database RPC.
+-- The caller can only save apps owned by their own signed-in account.
+create or replace function public.nexora_save_app(
+  p_name text,
+  p_slug text,
+  p_description text,
+  p_icon text,
+  p_html_content text,
+  p_visibility text default 'private'
+) returns public.nexora_apps
+language plpgsql
+security invoker
+set search_path=public,extensions
+as $nexora_save$
+declare v_app public.nexora_apps;
+begin
+  if auth.uid() is null then raise exception 'Sign in required'; end if;
+  if length(trim(coalesce(p_name,''))) < 2 or length(p_name) > 48 then raise exception 'App name must be between 2 and 48 characters'; end if;
+  if p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' then raise exception 'Invalid app address'; end if;
+  if length(coalesce(p_html_content,'')) < 1 or length(p_html_content) > 200000 then raise exception 'App HTML must be between 1 byte and 200 KB'; end if;
+  if p_visibility not in ('private','public') then raise exception 'Invalid app visibility'; end if;
+  insert into public.nexora_apps(owner_id,name,slug,description,icon,html_content,visibility,version,updated_at)
+  values(auth.uid(),trim(p_name),p_slug,coalesce(p_description,''),coalesce(nullif(p_icon,''),'apps'),p_html_content,p_visibility,'1.0.0',now())
+  on conflict(owner_id,slug) do update set
+    name=excluded.name,
+    description=excluded.description,
+    icon=excluded.icon,
+    html_content=excluded.html_content,
+    visibility=excluded.visibility,
+    updated_at=now()
+  returning * into v_app;
+  return v_app;
+end;
+$nexora_save$;
+revoke all on function public.nexora_save_app(text,text,text,text,text,text) from public;
+grant execute on function public.nexora_save_app(text,text,text,text,text,text) to authenticated;
+
+create or replace function public.nexora_install_app(p_app_id uuid)
+returns jsonb
+language plpgsql
+security invoker
+set search_path=public
+as $nexora_install$
+begin
+  if auth.uid() is null then raise exception 'Sign in required'; end if;
+  if not exists(select 1 from public.nexora_apps where id=p_app_id and (visibility='public' or owner_id=auth.uid())) then
+    raise exception 'This app is not available to your account';
+  end if;
+  insert into public.nexora_app_installs(user_id,app_id)
+  values(auth.uid(),p_app_id) on conflict(user_id,app_id) do nothing;
+  return jsonb_build_object('success',true,'app_id',p_app_id);
+end;
+$nexora_install$;
+revoke all on function public.nexora_install_app(uuid) from public;
+grant execute on function public.nexora_install_app(uuid) to authenticated;
+
+create or replace function public.nexora_uninstall_app(p_app_id uuid)
+returns jsonb
+language plpgsql
+security invoker
+set search_path=public
+as $nexora_uninstall$
+begin
+  if auth.uid() is null then raise exception 'Sign in required'; end if;
+  delete from public.nexora_app_installs where user_id=auth.uid() and app_id=p_app_id;
+  return jsonb_build_object('success',true,'app_id',p_app_id);
+end;
+$nexora_uninstall$;
+revoke all on function public.nexora_uninstall_app(uuid) from public;
+grant execute on function public.nexora_uninstall_app(uuid) to authenticated;
+
+-- Keep device activity current when the signed-in computer opens the desktop.
+create or replace function public.nexora_touch_device(p_device_key text)
+returns jsonb
+language plpgsql
+security invoker
+set search_path=public
+as $nexora_touch$
+begin
+  if auth.uid() is null then raise exception 'Sign in required'; end if;
+  update public.nexora_devices set last_seen_at=now()
+  where user_id=auth.uid() and device_key=p_device_key;
+  return jsonb_build_object('success',true);
+end;
+$nexora_touch$;
+revoke all on function public.nexora_touch_device(text) from public;
+grant execute on function public.nexora_touch_device(text) to authenticated;
