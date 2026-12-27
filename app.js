@@ -34,7 +34,7 @@ function renderSetupStep(){
   if(step===1)body='<div class="setup-kicker">NEXORA OS SETUP</div><h2>Welcome to your new PC.</h2><p>We will prepare your workspace, register this computer and secure it with your NEXORA account.</p><div class="setup-feature"><span class="material-symbols-rounded">cloud_sync</span><div><b>Your workspace, connected</b><small>Your apps and files follow your NEXORA account.</small></div></div>';
   if(step===2)body='<div class="setup-kicker">CHOOSE YOUR WORKSPACE</div><h2>How will you use NEXORA?</h2><p>You can change your workspace preferences later.</p><div class="setup-options"><button class="setup-option '+(state.mode==="personal"?"active":"")+'" data-mode="personal"><span class="setup-option-icon material-symbols-rounded">person</span><span><b>Personal</b><small>Your own desktop, apps and cloud files.</small></span><span class="option-check material-symbols-rounded">check_circle</span></button><button class="setup-option '+(state.mode==="business"?"active":"")+'" data-mode="business"><span class="setup-option-icon material-symbols-rounded">business_center</span><span><b>Business</b><small>A workspace for an organisation.</small></span><span class="option-check material-symbols-rounded">check_circle</span></button></div>';
   if(step===3)body='<div class="setup-kicker">BUSINESS DEVICE</div><h2>Set up this business PC.</h2><p>Choose how this computer will be used.</p><label class="field">Device setup<select id="setupDeviceMode"><option value="none" '+(d.deviceMode==="none"?"selected":"")+'>No enrolment</option><option value="kiosk" '+(d.deviceMode==="kiosk"?"selected":"")+'>Kiosk — shared, restricted use</option><option value="enrol" '+(d.deviceMode==="enrol"?"selected":"")+'>Enrol with an organisation</option></select></label>'+(d.deviceMode==="enrol"?'<label class="field">Organisation enrolment code<input id="setupEnrollmentCode" value="'+escapeHTML(d.enrollmentCode)+'" placeholder="Enter company code"></label>':'<label class="field">Organisation name<input id="setupCompanyName" value="'+escapeHTML(d.companyName)+'" placeholder="Company or team name"></label>');
-  if(step===4)body='<div class="setup-kicker">NEXORA ACCOUNT</div><h2>Your account is connected.</h2><p>This computer will be registered to the account below. MFA verification is required automatically when your account has an authenticator configured.</p><div class="card setup-account-card"><span class="material-symbols-rounded">account_circle</span><div><b>'+escapeHTML(state.user?.email||"")+'</b><small>Signed in and authenticated</small></div></div>';
+  if(step===4)body=state.user?'<div class="setup-kicker">NEXORA ACCOUNT</div><h2>Your account is connected.</h2><p>This computer will be registered to the account below. MFA verification is required automatically when your account has an authenticator configured.</p><div class="card setup-account-card"><span class="material-symbols-rounded">account_circle</span><div><b>'+escapeHTML(state.user.email||"")+'</b><small>Signed in and authenticated</small></div></div>':'<div class="setup-kicker">NEXORA ACCOUNT</div><h2>Sign in to NEXORA.</h2><p>Sign in or create your account here. This is step four of your computer setup.</p><div class="auth-tabs"><button type="button" data-setup-auth="signin" class="active">Sign in</button><button type="button" data-setup-auth="signup">Create account</button></div><form id="setupAuthForm"><label class="field">Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label><label class="field">Password<input name="password" type="password" minlength="8" autocomplete="current-password" required placeholder="Your NEXORA password"></label><div id="setupAuthMessage" class="setup-message" role="status" aria-live="polite"></div><button class="setup-next" type="submit">Sign in and continue</button></form>';
   if(step===5)body='<div class="setup-kicker">NAME YOUR COMPUTER</div><h2>What should we call this PC?</h2><p>This name appears in your NEXORA device list and can be changed later.</p><label class="field">Computer name<input id="setupComputerName" maxlength="40" value="'+escapeHTML(d.computerName)+'" placeholder="Rohan PC" required></label>';
   if(step===6)body='<div class="setup-kicker">ACCOUNT PASSWORD</div><h2>Your account is protected.</h2><p>Your NEXORA password was checked when you signed in. It remains your account password; it is never copied into this computer setup record.</p><div class="card setup-account-card"><span class="material-symbols-rounded">lock</span><div><b>Password verified for this session</b><small>Change or reset it later from Account settings.</small></div></div>';
   if(step===7)body='<div class="setup-kicker">COMPUTER SECURITY</div><h2>Create your NEXORA PIN.</h2><p>Use a six-digit PIN to unlock this computer. It is hashed before being stored on the server.</p><label class="field">Six-digit PIN<input id="setupPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" placeholder="6 digits" required></label><label class="field">Confirm PIN<input id="setupPinConfirm" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" pattern="[0-9]{6}" placeholder="Repeat PIN" required></label>';
@@ -68,11 +68,50 @@ async function finishSetup(){
     await loadCloud();startOS();toast("Your NEXORA PC has been created and registered.");
   }catch(e){console.error("NEXORA setup finalisation failed:",e);button.disabled=false;button.innerHTML='Create my PC <span class="material-symbols-rounded">arrow_forward</span>';message.textContent=e.message||"Could not create your PC. Please try again.";}
 }
+let setupAuthMode="signin";
+$("#setupContent").addEventListener("click",e=>{const tab=e.target.closest("[data-setup-auth]");if(!tab)return;setupAuthMode=tab.dataset.setupAuth;renderSetupStep();});
+$("#setupContent").addEventListener("submit",async e=>{
+  if(e.target.id!=="setupAuthForm")return;
+  e.preventDefault();
+  const form=e.target,fd=new FormData(form),email=String(fd.get("email")||"").trim(),password=String(fd.get("password")||""),message=form.querySelector("#setupAuthMessage"),button=form.querySelector('button[type="submit"]');
+  button.disabled=true;button.textContent=setupAuthMode==="signup"?"Creating account…":"Signing in…";message.textContent="Connecting securely…";
+  try{
+    const result=setupAuthMode==="signup"?await supabase.auth.signUp({email,password}):await supabase.auth.signInWithPassword({email,password});
+    if(result.error)throw result.error;
+    if(setupAuthMode==="signup"&&!result.data.session){message.textContent="Check your email to confirm your account. Then return to this step and sign in.";button.disabled=false;button.textContent="Create account";return;}
+    state.user=result.data.user;
+    await finishSetupAccountSignIn();
+  }catch(err){message.textContent=err.message||"Unable to connect your account.";button.disabled=false;button.textContent=setupAuthMode==="signup"?"Create account":"Sign in and continue";}
+});
+async function finishSetupAccountSignIn(){
+  const {data:levels,error:levelError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if(levelError)throw levelError;
+  const {data:factors,error:factorError}=await supabase.auth.mfa.listFactors();
+  if(factorError)throw factorError;
+  const factor=(factors?.totp||[]).find(x=>x.status==="verified");
+  if(factor&&levels?.currentLevel!=="aal2"&&levels?.nextLevel==="aal2"){
+    const {data:challenge,error}=await supabase.auth.mfa.challenge({factorId:factor.id});
+    if(error)throw error;
+    $("#setupContent").innerHTML='<div class="setup-layout"><div class="setup-intro"><div class="setup-orb"><span>N</span></div><div class="setup-kicker">NEXORA SECURITY</div><h1>Verify<br><em>your account.</em></h1><p>One more step to protect your computer.</p></div><div class="setup-form"><div class="setup-kicker">MULTI-FACTOR AUTHENTICATION</div><h2>Enter your authenticator code.</h2><p>Open your authenticator app and enter the six-digit code.</p><form id="setupMfaForm"><label class="field">6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000"></label><div id="setupMfaMessage" class="setup-message" role="status"></div><button class="setup-next">Verify and continue</button></form></div></div>';
+    $("#setupMfaForm").addEventListener("submit",async e=>{e.preventDefault();const code=new FormData(e.target).get("code").trim(),box=$("#setupMfaMessage"),btn=e.target.querySelector("button");btn.disabled=true;box.textContent="Verifying…";const {error}=await supabase.auth.mfa.verify({factorId:factor.id,challengeId:challenge.id,code});if(error){box.textContent=error.message;btn.disabled=false;return;}await completeSetupAccountSignIn();});
+    return;
+  }
+  await completeSetupAccountSignIn();
+}
+async function completeSetupAccountSignIn(){
+  const {data,error}=await supabase.from("nexora_profiles").select("*").eq("user_id",state.user.id).maybeSingle();
+  if(error){const msg=$("#setupMessage")||$("#setupAuthMessage");if(msg)msg.textContent=error.message;return;}
+  state.profile=data;
+  const d=state.setupDraft;
+  d.name=data?.display_name||state.user.user_metadata?.display_name||state.user.email.split("@")[0];
+  d.computerName=(d.name||"NEXORA")+" PC";
+  d.step=5;d.error="";renderSetupStep();
+}
 $("#setupContent").addEventListener("change",e=>{if(e.target.id==="setupDeviceMode"){collectSetupStep();state.setupDraft.deviceMode=e.target.value;renderSetupStep();}});
 $("#setupContent").addEventListener("click",e=>{
   const mode=e.target.closest("[data-mode]");if(mode){state.mode=mode.dataset.mode;state.setupDraft.step=2;renderSetupStep();return;}
   if(e.target.closest("#setupBack")){collectSetupStep();const order=[1,2].concat(state.mode==="business"?[3]:[]).concat([4,5,6,7,8]);const d=state.setupDraft;d.step=order[Math.max(0,order.indexOf(d.step)-1)];renderSetupStep();return;}
-  if(e.target.closest("#setupContinue")){nextSetupStep();return;}
+  if(e.target.closest("#setupContinue")){if(state.setupDraft.step===4&&!state.user){$("#setupMessage").textContent="Sign in or create a NEXORA account to continue.";return;}nextSetupStep();return;}
   if(e.target.closest("#finishSetup"))finishSetup();
 });
 
@@ -155,4 +194,4 @@ async function joinBusiness(code){const {data,error}=await supabase.rpc("nexora_
 document.addEventListener("click",e=>{const open=e.target.closest("[data-open]");if(open){openApp(open.dataset.open);return;}if(e.target.closest("#startBtn")||e.target.closest("#brandMenu")){$("#startPanel").setAttribute("aria-hidden",$("#startPanel").getAttribute("aria-hidden")==="true"?"false":"true");$("#quickPanel").setAttribute("aria-hidden","true");}if(e.target.closest("#quickBtn")){$("#quickPanel").setAttribute("aria-hidden",$("#quickPanel").getAttribute("aria-hidden")==="true"?"false":"true");$("#startPanel").setAttribute("aria-hidden","true");}if(e.target.closest("[data-close-panels]"))closePanels();const theme=e.target.closest("[data-theme]");if(theme){state.theme=theme.dataset.theme;applyPrefs();saveSettings();}const pref=e.target.closest("[data-pref]");if(pref){state[pref.dataset.pref]=pref.dataset.value;applyPrefs();saveSettings();}});
 $("#appSearch").oninput=e=>{$$("#appGrid .app-launch").forEach(b=>b.style.display=b.textContent.toLowerCase().includes(e.target.value.toLowerCase())?"flex":"none");};
 $("#profileBtn").onclick=()=>openApp("settings");$("#signOutBtn").onclick=async()=>{await supabase.auth.signOut();state.user=null;authUI();};
-(async()=>{try{const {data}=await supabase.auth.getSession();if(data.session){state.user=data.session.user;await afterAuth();}else authUI();}catch(e){authUI();$("#authError")&&($("#authError").textContent="Supabase connection error: "+e.message);}})();
+(async()=>{try{const {data}=await supabase.auth.getSession();if(data.session){state.user=data.session.user;await afterAuth();}else setupUI();}catch(e){authUI();$("#authError")&&($("#authError").textContent="Supabase connection error: "+e.message);}})();
