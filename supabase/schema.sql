@@ -426,3 +426,8 @@ end;
 $nexora_touch$;
 revoke all on function public.nexora_touch_device(text) from public;
 grant execute on function public.nexora_touch_device(text) to authenticated;
+
+
+-- Hierarchical folders for the NEXORA Files app.
+alter table public.nexora_files add column if not exists parent_id uuid references public.nexora_files(id) on delete cascade;
+create index if not exists nexora_files_parent_idx on public.nexora_files(user_id,parent_id,name);
