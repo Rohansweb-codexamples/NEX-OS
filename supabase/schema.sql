@@ -117,7 +117,8 @@ do $$ begin
  create policy "profile owner insert" on public.nexora_profiles for insert to authenticated with check(user_id=auth.uid());
 exception when duplicate_object then null; end $$;
 do $$ begin
- drop policy if exists "profile owner update" on public.nexora_profiles;\n create policy "profile owner update" on public.nexora_profiles for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+ drop policy if exists "profile owner update" on public.nexora_profiles;
+ create policy "profile owner update" on public.nexora_profiles for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
 exception when duplicate_object then null; end $$;
 do $$ begin
  create policy "settings owner all" on public.nexora_settings for all to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
@@ -232,7 +233,7 @@ create or replace function public.nexora_handle_new_user()
 returns trigger language plpgsql security definer set search_path=public as $$
 begin
  insert into public.nexora_profiles(user_id,display_name) values(new.id,coalesce(new.raw_user_meta_data->>'display_name',split_part(new.email,'@',1)))
- on conflict(id) do nothing;
+ on conflict(user_id) do nothing;
  return new;
 end $$;
 drop trigger if exists nexora_auth_user_created on auth.users;
