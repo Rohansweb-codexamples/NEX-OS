@@ -262,11 +262,10 @@ set search_path=public,extensions
 as $nexora_admin$
 declare
   v_org public.nexora_organisations%rowtype;
-  v_role text;
 begin
   if auth.uid() is null then raise exception 'Administrator sign-in required'; end if;
   if p_target_user is null then raise exception 'Target NEXORA account is missing'; end if;
-  select o.*,m.role into v_org
+  select o.* into v_org
   from public.nexora_organisations o
   join public.nexora_org_members m on m.organisation_id=o.id
   where o.enrollment_code_hash=encode(digest(upper(trim(coalesce(p_code,''))),'sha256'),'hex')
