@@ -278,6 +278,9 @@ begin
   insert into public.nexora_org_members(organisation_id,user_id,role)
   values(v_org.id,p_target_user,'member')
   on conflict(organisation_id,user_id) do nothing;
+  update public.nexora_devices
+  set organisation_id=v_org.id,managed=true,device_mode='enrol'
+  where user_id=p_target_user;
   return jsonb_build_object('success',true,'organisation',v_org.name,'organisation_id',v_org.id);
 end;
 $nexora_admin$;
